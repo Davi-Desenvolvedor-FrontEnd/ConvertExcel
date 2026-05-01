@@ -1,11 +1,117 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Convertor de Excel em TXT</title>
-</head>
-<body>
-    <h1>Hello, World!</h1>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Conversor Extrato CAIXA → Excel</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; font-family: "Segoe UI", sans-serif; }
+      body { background: #f0f2f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+      .card { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); width: 100%; max-width: 500px; }
+      h2 { color: #1a365d; margin-bottom: 20px; font-size: 1.2rem; text-align: center; }
+      .drop-zone { border: 2px dashed #cbd5e0; padding: 40px 20px; border-radius: 10px; text-align: center; cursor: pointer; transition: 0.3s; margin-bottom: 20px; }
+      .drop-zone:hover { border-color: #3182ce; background: #ebf8ff; }
+      #fileInput { display: none; }
+      .btn { background: #3182ce; color: white; border: none; padding: 12px; width: 100%; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+      .btn:disabled { background: #a0aec0; cursor: not-allowed; }
+      #status { margin-top: 15px; font-size: 0.9rem; color: #4a5568; line-height: 1.4; }
+      .success { color: #2f855a !important; font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h2>Conversor de Extrato PDF</h2>
+      <div class="drop-zone" onclick="document.getElementById('fileInput').click()">
+        <p id="fileNameDisplay">Clique para selecionar o PDF da CAIXA</p>
+        <input type="file" id="fileInput" accept=".pdf" />
+      </div>
+      <button class="btn" id="convertBtn" disabled>Gerar Excel (.xlsx)</button>
+      <div id="status">Aguardando arquivo...</div>
+    </div>
+
+    <script>
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+
+      const fileInput = document.getElementById('fileInput');
+      const convertBtn = document.getElementById('convertBtn');
+      const status = document.getElementById('status');
+      const fileNameDisplay = document.getElementById('fileNameDisplay');
+
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+          fileNameDisplay.innerText = e.target.files[0].name;
+          convertBtn.disabled = false;
+          status.innerText = "Arquivo carregado. Clique em Gerar Excel.";
+        }
+      });
+
+      convertBtn.addEventListener('click', async () => {
+        const file = fileInput.files[0];
+        status.innerText = "🔄 Processando... Por favor, aguarde.";
+        convertBtn.disabled = true;
+
+        try {
+          const arrayBuffer = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
+          let textData = [];
+
+          // Extração de texto por páginas
+          for (let i = 1; i <= pdf.numPages; i++) {
+            const page = await pdf.getPage(i);
+            const content = await page.getTextContent();
+            // Une os itens mantendo espaços para não grudar data e histórico
+            const pageText = content.items.map(item => item.str).join(" ");
+            textData.push(pageText);
+          }
+
+          const fullText = textData.join("\n");
+          
+          // Regex atualizada para o padrão do extrato CAIXA[cite: 22, 27, 29, 31, 33]:
+          // 1. Data (DD/MM/AAAA)
+          // 2. Histórico (Texto em maiúsculo logo após a data ou nr doc)
+          // 3. Valor (Formato 0.000,00)
+          // 4. Tipo (C ou D)
+          const regex = /(\d{2}\/\d{2}\/\d{4})(?:[\s\d:-]+)?\s+([A-Z\s]{4,}(?:\sIBC| SERVICO| JUROS| 10F| TED)?)\s+.*?(\d{1,3}(?:\.\d{3})*,\d{2})\s+([CD])/g;
+
+          let match;
+          const rows = [];
+
+          while ((match = regex.exec(fullText)) !== null) {
+            let historicoLimpo = match[2].trim();
+            
+            // Remove favorecidos e ruídos (Cortes comuns em extratos PDF da Caixa)
+            historicoLimpo = historicoLimpo.split("\n")[0];
+            historicoLimpo = historicoLimpo.replace(/\s\s+/g, ' '); 
+
+            rows.push({
+              "Data": match[1],
+              "Histórico": historicoLimpo,
+              "Valor": match[3],
+              "Tipo": match[4] === 'C' ? 'Crédito' : 'Débito'
+            });
+          }
+
+          if (rows.length === 0) throw new Error("Nenhum lançamento encontrado. Verifique se o PDF é um extrato original.");
+
+          // Criar Planilha com SheetJS conforme imagem modelo
+          const worksheet = XLSX.utils.json_to_sheet(rows);
+          const workbook = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(workbook, worksheet, "Lançamentos");
+
+          // Ajustar largura das colunas para ficar legível
+          worksheet['!cols'] = [{ wch: 12 }, { wch: 30 }, { wch: 15 }, { wch: 10 }];
+
+          XLSX.writeFile(workbook, `Extrato_Processado.xlsx`);
+          
+          status.innerHTML = `<span class="success">✅ Sucesso! ${rows.length} linhas geradas.</span>`;
+        } catch (err) {
+          status.innerText = "❌ Erro: " + err.message;
+        } finally {
+          convertBtn.disabled = false;
+        }
+      });
+    </script>
+  </body>
 </html>
