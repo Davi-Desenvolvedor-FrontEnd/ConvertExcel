@@ -2,116 +2,559 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Conversor Extrato CAIXA → Excel</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, user-scalable=yes"
+    />
+    <title>
+      Conversor CAIXA · PDF → Excel (Data, Histórico limpo, Valor D/C) - Ordem
+      Decrescente
+    </title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <style>
-      * { margin: 0; padding: 0; box-sizing: border-box; font-family: "Segoe UI", sans-serif; }
-      body { background: #f0f2f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
-      .card { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); width: 100%; max-width: 500px; }
-      h2 { color: #1a365d; margin-bottom: 20px; font-size: 1.2rem; text-align: center; }
-      .drop-zone { border: 2px dashed #cbd5e0; padding: 40px 20px; border-radius: 10px; text-align: center; cursor: pointer; transition: 0.3s; margin-bottom: 20px; }
-      .drop-zone:hover { border-color: #3182ce; background: #ebf8ff; }
-      #fileInput { display: none; }
-      .btn { background: #3182ce; color: white; border: none; padding: 12px; width: 100%; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.3s; }
-      .btn:disabled { background: #a0aec0; cursor: not-allowed; }
-      #status { margin-top: 15px; font-size: 0.9rem; color: #4a5568; line-height: 1.4; }
-      .success { color: #2f855a !important; font-weight: bold; }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        background: #eef2f7;
+        font-family: "Segoe UI", Roboto, system-ui, sans-serif;
+        padding: 20px;
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+      .card {
+        max-width: 640px;
+        width: 100%;
+        background: white;
+        border-radius: 2rem;
+        box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.15);
+        overflow: hidden;
+      }
+      .card-header {
+        background: #005ca9;
+        padding: 1.5rem 2rem;
+        color: white;
+      }
+      .card-header h1 {
+        font-size: 1.6rem;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .card-header h1::before {
+        content: "📄➡️📊";
+        font-size: 1.8rem;
+      }
+      .card-header p {
+        font-size: 0.85rem;
+        margin-top: 8px;
+        opacity: 0.85;
+      }
+      .card-body {
+        padding: 28px 28px 32px;
+      }
+      .drop-zone {
+        border: 2px dashed #b9d0e5;
+        border-radius: 1.5rem;
+        background: #fafdff;
+        padding: 36px 20px;
+        text-align: center;
+        cursor: pointer;
+        transition: 0.2s;
+        margin-bottom: 28px;
+      }
+      .drop-zone:hover {
+        border-color: #005ca9;
+        background: #f0f7ff;
+        transform: scale(0.98);
+      }
+      .file-badge {
+        background: #e9f0f8;
+        display: inline-block;
+        padding: 6px 16px;
+        border-radius: 50px;
+        font-size: 0.8rem;
+        font-weight: 500;
+        color: #005ca9;
+        margin-top: 10px;
+      }
+      .btn-generate {
+        width: 100%;
+        background: #0f5f3c;
+        border: none;
+        padding: 14px 0;
+        font-size: 1.05rem;
+        font-weight: 600;
+        border-radius: 60px;
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        transition: 0.2s;
+      }
+      .btn-generate:disabled {
+        background: #98aebf;
+        cursor: not-allowed;
+        opacity: 0.7;
+      }
+      .btn-generate:not(:disabled):hover {
+        background: #08492e;
+        transform: translateY(-1px);
+      }
+      .status-area {
+        margin-top: 24px;
+        background: #f1f5f9;
+        border-radius: 1.2rem;
+        padding: 14px 18px;
+        font-size: 0.85rem;
+        font-weight: 500;
+        color: #1e3a5f;
+        word-break: break-word;
+      }
+      .success {
+        background: #e0f3e8;
+        color: #0a4b2e;
+        border-left: 4px solid #0f5f3c;
+      }
+      .error {
+        background: #ffe9e9;
+        color: #ac2c2c;
+        border-left: 4px solid #c73636;
+      }
+      footer {
+        font-size: 0.7rem;
+        text-align: center;
+        padding: 14px;
+        border-top: 1px solid #e2edf2;
+        color: #5a7a94;
+      }
     </style>
   </head>
   <body>
     <div class="card">
-      <h2>Conversor de Extrato PDF</h2>
-      <div class="drop-zone" onclick="document.getElementById('fileInput').click()">
-        <p id="fileNameDisplay">Clique para selecionar o PDF da CAIXA</p>
-        <input type="file" id="fileInput" accept=".pdf" />
+      <div class="card-header">
+        <h1>Extrato CAIXA → Excel</h1>
+        <p>
+          Colunas exatas: Data (sem hora) | Histórico limpo | Valor (ex: 121,00
+          D) — Ordem decrescente (mais recente primeiro)
+        </p>
       </div>
-      <button class="btn" id="convertBtn" disabled>Gerar Excel (.xlsx)</button>
-      <div id="status">Aguardando arquivo...</div>
+      <div class="card-body">
+        <div class="drop-zone" id="dropZone">
+          <div style="font-size: 2rem">📂📑</div>
+          <div style="font-weight: 500; margin-top: 6px">
+            Clique ou arraste o PDF do extrato
+          </div>
+          <div style="font-size: 0.7rem; margin-top: 4px">
+            (formato Caixa Econômica Federal)
+          </div>
+          <div
+            id="fileNamePreview"
+            class="file-badge"
+            style="display: none"
+          ></div>
+          <input
+            type="file"
+            id="fileInput"
+            accept=".pdf"
+            style="display: none"
+          />
+        </div>
+
+        <button class="btn-generate" id="convertBtn" disabled>
+          <span>✨</span> Gerar Excel (.xlsx)
+        </button>
+
+        <div class="status-area" id="statusMsg">
+          📌 Aguardando arquivo PDF...
+        </div>
+      </div>
+      <footer>
+        ✅ Histórico limpo: extrai apenas o tipo da transação (PIX ENVIADO, TAR
+        PIX, CRED PIX CHAVE, etc.)<br />
+        📌 Valor mantém D/C (débito/crédito) e os lançamentos são ordenados por
+        data (do mais novo ao mais antigo).
+      </footer>
     </div>
 
     <script>
-      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js";
 
-      const fileInput = document.getElementById('fileInput');
-      const convertBtn = document.getElementById('convertBtn');
-      const status = document.getElementById('status');
-      const fileNameDisplay = document.getElementById('fileNameDisplay');
+      // DOM elements
+      const fileInput = document.getElementById("fileInput");
+      const dropZone = document.getElementById("dropZone");
+      const convertBtn = document.getElementById("convertBtn");
+      const statusDiv = document.getElementById("statusMsg");
+      const fileNamePreview = document.getElementById("fileNamePreview");
+      let currentPdfFile = null;
 
-      fileInput.addEventListener('change', (e) => {
-        if (e.target.files.length > 0) {
-          fileNameDisplay.innerText = e.target.files[0].name;
-          convertBtn.disabled = false;
-          status.innerText = "Arquivo carregado. Clique em Gerar Excel.";
+      function setStatus(msg, isError = false) {
+        statusDiv.innerHTML = isError
+          ? `<span>⚠️ ERRO</span> ${msg}`
+          : `<span>🔄</span> ${msg}`;
+        if (isError) statusDiv.classList.add("error");
+        else statusDiv.classList.remove("error");
+      }
+
+      // ---------- Extração de linhas por coordenada Y (preserva todas as linhas) ----------
+      async function extractLinesFromPage(page) {
+        const textContent = await page.getTextContent();
+        const items = textContent.items;
+        const groups = new Map(); // key: rounded Y
+        for (const item of items) {
+          if (!item.str || item.str.trim() === "") continue;
+          const y = item.transform ? item.transform[5] : 0;
+          const roundedY = Math.round(y / 3) * 3;
+          if (!groups.has(roundedY)) groups.set(roundedY, []);
+          groups.get(roundedY).push(item);
         }
-      });
+        const sortedYs = Array.from(groups.keys()).sort((a, b) => a - b);
+        const pageLines = [];
+        for (const y of sortedYs) {
+          const lineItems = groups.get(y);
+          lineItems.sort(
+            (a, b) =>
+              (a.transform ? a.transform[4] : 0) -
+              (b.transform ? b.transform[4] : 0),
+          );
+          let lineText = lineItems.map((it) => it.str).join("");
+          lineText = lineText.replace(/\s+/g, " ").trim();
+          if (lineText.length) pageLines.push(lineText);
+        }
+        return pageLines;
+      }
 
-      convertBtn.addEventListener('click', async () => {
-        const file = fileInput.files[0];
-        status.innerText = "🔄 Processando... Por favor, aguarde.";
+      // ---------- Função para extrair o histórico limpo (apenas o tipo de transação) ----------
+      function extractCleanHistory(descriptionRaw) {
+        // Lista de padrões conhecidos em ordem de prioridade (mais específicos primeiro)
+        const patterns = [
+          { regex: /\bPIX ENVIADO\b/i, label: "PIX ENVIADO" },
+          { regex: /\bPIX RECEBIDO\b/i, label: "PIX RECEBIDO" },
+          { regex: /\bCRED PIX CHAVE\b/i, label: "CRED PIX CHAVE" },
+          { regex: /\bDEB PIX CHAVE\b/i, label: "DEB PIX CHAVE" },
+          { regex: /\bTAR PIX\b/i, label: "TAR PIX" },
+          { regex: /\bPAG BOLETO IBC\b/i, label: "PAG BOLETO IBC" },
+          { regex: /\bPAG ORGAOS GOV\b/i, label: "PAG ORGAOS GOV" },
+          { regex: /\bRECEBIMENTO TED\b/i, label: "RECEBIMENTO TED" },
+          { regex: /\bCOBRANCA DE JUROS\b/i, label: "COBRANCA DE JUROS" },
+          { regex: /\bDEBITO DE IOF\b/i, label: "DEBITO IOF" },
+          {
+            regex: /\bMENSALIDADE CESTA SERVICO\b/i,
+            label: "MENSALIDADE CESTA",
+          },
+          { regex: /\bJUROS\b/i, label: "JUROS" },
+          { regex: /\bIOF\b/i, label: "IOF" },
+          { regex: /\bTED\b/i, label: "TED" },
+        ];
+        const upperDesc = descriptionRaw.toUpperCase();
+        for (const p of patterns) {
+          if (p.regex.test(upperDesc)) {
+            return p.label;
+          }
+        }
+        // Se não encontrou, tenta capturar qualquer sequência de letras maiúsculas e espaços no início
+        const fallbackMatch = descriptionRaw.match(/^([A-Z\s]{4,}?)(?:\s|$)/);
+        if (fallbackMatch && fallbackMatch[1].trim().length > 2) {
+          return fallbackMatch[1].trim();
+        }
+        // último recurso
+        return "MOVIMENTACAO";
+      }
+
+      // ---------- Parse da linha: data, histórico limpo, valor com D/C ----------
+      function parseTransactionLine(line) {
+        // 1. Extrair data (dd/mm/aaaa) no início da linha
+        const dateMatch = line.match(/^(\d{2}\/\d{2}\/\d{4})/);
+        if (!dateMatch) return null;
+        const data = dateMatch[1];
+
+        // 2. Remover a data do início
+        let rest = line.substring(dateMatch[0].length);
+
+        // 3. Remover timestamps e números de documento que vêm logo após (ex: " - 14:52:00 301452" ou " 09:32:31 300932")
+        rest = rest.replace(/^\s*-\s*\d{2}:\d{2}:\d{2}\s+\d+/, "");
+        rest = rest.replace(/^\s*\d{2}:\d{2}:\d{2}\s+\d+/, "");
+        rest = rest.replace(/^\s*\d{2}:\d{2}:\d{2}/, "");
+
+        // 4. Localizar o valor monetário com D ou C
+        const amountRegex = /(\d{1,3}(?:\.\d{3})*,\d{2})\s*([CD])/;
+        const amountMatch = rest.match(amountRegex);
+        if (!amountMatch) return null;
+
+        const valorNumerico = amountMatch[1]; // ex: "121,00"
+        const tipo = amountMatch[2]; // "C" ou "D"
+        const valorComTipo = `${valorNumerico} ${tipo}`; // ex: "121,00 D"
+
+        // 5. O texto entre a data (depois de limpar timestamps) e o valor é o histórico bruto
+        const idxValor = rest.indexOf(amountMatch[0]);
+        let rawHistory = rest.substring(0, idxValor).trim();
+
+        // Se rawHistory ficou muito curto, tenta capturar palavras antes do valor de outra forma
+        if (!rawHistory || rawHistory.length < 3) {
+          const preMatch = rest.match(/^([A-Z\s]{3,}?)(?:\s+\d)/);
+          if (preMatch) rawHistory = preMatch[1].trim();
+        }
+
+        // 6. Limpeza adicional: remover resíduos como nomes, CPF/CNPJ, asteriscos, números
+        // Remove qualquer coisa que pareça CPF/CNPJ
+        rawHistory = rawHistory.replace(/\d{3}\.\d{3}\.\d{3}-\d{2}/g, "");
+        rawHistory = rawHistory.replace(
+          /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g,
+          "",
+        );
+        rawHistory = rawHistory.replace(/\*+[\d\.\/\-]+\*+/g, "");
+        rawHistory = rawHistory.replace(/\s+\d{3}\.\d{3}\/\d{2,3}[^\s]*/g, "");
+        rawHistory = rawHistory.replace(/\s+\*+[A-Za-z0-9\*\.\-]+/g, "");
+        // Remove nomes próprios (sequências de palavras com letras maiúsculas/minúsculas)
+        rawHistory = rawHistory.replace(
+          /\s+[A-Z][a-zÀ-ÿ]+(?:\s+[A-Z][a-zÀ-ÿ]+){1,4}/g,
+          " ",
+        );
+        // Remove qualquer caractere especial estranho
+        rawHistory = rawHistory.replace(/[#¥%@+~´`]/g, "");
+        rawHistory = rawHistory.replace(/\s{2,}/g, " ").trim();
+
+        // 7. Extrair o histórico limpo usando a função baseada em keywords
+        let historicoLimpo = extractCleanHistory(rawHistory);
+
+        // 8. Garantia adicional: se o histórico ainda está vazio ou muito curto, tentar palavras-chave na linha original
+        if (historicoLimpo === "MOVIMENTACAO" || historicoLimpo.length < 4) {
+          const fullUpper = line.toUpperCase();
+          if (fullUpper.includes("PIX ENVIADO")) historicoLimpo = "PIX ENVIADO";
+          else if (fullUpper.includes("PIX RECEBIDO"))
+            historicoLimpo = "PIX RECEBIDO";
+          else if (fullUpper.includes("CRED PIX CHAVE"))
+            historicoLimpo = "CRED PIX CHAVE";
+          else if (fullUpper.includes("DEB PIX CHAVE"))
+            historicoLimpo = "DEB PIX CHAVE";
+          else if (fullUpper.includes("TAR PIX")) historicoLimpo = "TAR PIX";
+          else if (fullUpper.includes("PAG BOLETO IBC"))
+            historicoLimpo = "PAG BOLETO IBC";
+          else if (fullUpper.includes("PAG ORGAOS GOV"))
+            historicoLimpo = "PAG ORGAOS GOV";
+          else if (fullUpper.includes("RECEBIMENTO TED"))
+            historicoLimpo = "RECEBIMENTO TED";
+          else if (fullUpper.includes("COBRANCA DE JUROS"))
+            historicoLimpo = "COBRANCA DE JUROS";
+          else if (fullUpper.includes("DEBITO IOF"))
+            historicoLimpo = "DEBITO IOF";
+          else if (fullUpper.includes("MENSALIDADE CESTA"))
+            historicoLimpo = "MENSALIDADE CESTA";
+        }
+
+        return {
+          data: data,
+          historico: historicoLimpo,
+          valorRaw: valorComTipo,
+        };
+      }
+
+      // ---------- Processar todas as páginas e extrair TODOS os lançamentos ----------
+      async function extractAllTransactions(pdfDocument, progressCallback) {
+        const totalPages = pdfDocument.numPages;
+        const allTransactions = [];
+
+        for (let i = 1; i <= totalPages; i++) {
+          if (progressCallback) progressCallback(i, totalPages);
+          const page = await pdfDocument.getPage(i);
+          const lines = await extractLinesFromPage(page);
+
+          for (const rawLine of lines) {
+            // Só processa linhas que começam com data e não são cabeçalho de saldo
+            if (!rawLine.match(/^\d{2}\/\d{2}\/\d{4}/)) continue;
+            if (
+              rawLine.includes("SALDO DIA") ||
+              rawLine.includes("SALDO ANTERIOR") ||
+              rawLine.includes("Nr. Doc")
+            )
+              continue;
+
+            const trans = parseTransactionLine(rawLine);
+            if (trans && trans.data && trans.historico && trans.valorRaw) {
+              allTransactions.push(trans);
+            }
+          }
+        }
+        return allTransactions;
+      }
+
+      // ---------- Ordenar transações por data decrescente (mais recente primeiro) ----------
+      function sortTransactionsByDateDesc(transactions) {
+        return transactions.sort((a, b) => {
+          // Converte DD/MM/AAAA para YYYY-MM-DD para comparação
+          const [dayA, monthA, yearA] = a.data.split("/");
+          const [dayB, monthB, yearB] = b.data.split("/");
+          const dateA = `${yearA}-${monthA}-${dayA}`;
+          const dateB = `${yearB}-${monthB}-${dayB}`;
+          return dateB.localeCompare(dateA); // Decrescente: mais recente primeiro
+        });
+      }
+
+      // ---------- Exportar para Excel com as três colunas exatas ----------
+      function exportToExcel(transactions, originalFileName) {
+        if (!transactions.length) {
+          throw new Error(
+            "Nenhum lançamento encontrado no PDF. Verifique se o extrato está no padrão CAIXA.",
+          );
+        }
+
+        const sheetData = transactions.map((tx) => ({
+          Data: tx.data,
+          Histórico: tx.historico,
+          "Valor (R$)": tx.valorRaw,
+        }));
+
+        const worksheet = XLSX.utils.json_to_sheet(sheetData);
+        worksheet["!cols"] = [
+          { wch: 12 }, // Data
+          { wch: 35 }, // Histórico
+          { wch: 16 }, // Valor
+        ];
+
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Lançamentos");
+
+        const safeName = (originalFileName || "extrato_caixa")
+          .replace(/\.pdf$/i, "")
+          .replace(/[\\/*?:"<>|]/g, "_");
+        const finalName = `${safeName}_convertido_${new Date().toISOString().slice(0, 19).replace(/:/g, "-")}.xlsx`;
+        XLSX.writeFile(workbook, finalName);
+        return sheetData.length;
+      }
+
+      // ---------- Fluxo principal com ordenação decrescente ----------
+      async function handlePdfConversion(file) {
+        if (!file) return;
         convertBtn.disabled = true;
+        setStatus(`📄 Carregando PDF: "${file.name}" ...`);
 
         try {
           const arrayBuffer = await file.arrayBuffer();
-          const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
-          let textData = [];
+          const pdfDoc = await pdfjsLib.getDocument({
+            data: arrayBuffer,
+            useSystemFonts: true,
+          }).promise;
+          const totalPages = pdfDoc.numPages;
+          setStatus(
+            `📖 PDF carregado (${totalPages} páginas). Extraindo lançamentos...`,
+          );
 
-          // Extração de texto por páginas
-          for (let i = 1; i <= pdf.numPages; i++) {
-            const page = await pdf.getPage(i);
-            const content = await page.getTextContent();
-            // Une os itens mantendo espaços para não grudar data e histórico
-            const pageText = content.items.map(item => item.str).join(" ");
-            textData.push(pageText);
+          let lastMsg = "";
+          const progressCb = (current, total) => {
+            if (current % 2 === 0 || current === total) {
+              lastMsg = `Processando página ${current}/${total}...`;
+              setStatus(lastMsg);
+            }
+          };
+
+          const allTransactions = await extractAllTransactions(
+            pdfDoc,
+            progressCb,
+          );
+
+          if (allTransactions.length === 0) {
+            throw new Error(
+              "Nenhuma movimentação identificada. O PDF pode estar com layout diferente ou escaneado.",
+            );
           }
 
-          const fullText = textData.join("\n");
-          
-          // Regex atualizada para o padrão do extrato CAIXA[cite: 22, 27, 29, 31, 33]:
-          // 1. Data (DD/MM/AAAA)
-          // 2. Histórico (Texto em maiúsculo logo após a data ou nr doc)
-          // 3. Valor (Formato 0.000,00)
-          // 4. Tipo (C ou D)
-          const regex = /(\d{2}\/\d{2}\/\d{4})(?:[\s\d:-]+)?\s+([A-Z\s]{4,}(?:\sIBC| SERVICO| JUROS| 10F| TED)?)\s+.*?(\d{1,3}(?:\.\d{3})*,\d{2})\s+([CD])/g;
-
-          let match;
-          const rows = [];
-
-          while ((match = regex.exec(fullText)) !== null) {
-            let historicoLimpo = match[2].trim();
-            
-            // Remove favorecidos e ruídos (Cortes comuns em extratos PDF da Caixa)
-            historicoLimpo = historicoLimpo.split("\n")[0];
-            historicoLimpo = historicoLimpo.replace(/\s\s+/g, ' '); 
-
-            rows.push({
-              "Data": match[1],
-              "Histórico": historicoLimpo,
-              "Valor": match[3],
-              "Tipo": match[4] === 'C' ? 'Crédito' : 'Débito'
-            });
+          // Remover duplicatas idênticas (caso raro)
+          const uniqueMap = new Map();
+          for (const tx of allTransactions) {
+            const key = `${tx.data}|${tx.historico}|${tx.valorRaw}`;
+            if (!uniqueMap.has(key)) uniqueMap.set(key, tx);
           }
+          let uniqueTransactions = Array.from(uniqueMap.values());
 
-          if (rows.length === 0) throw new Error("Nenhum lançamento encontrado. Verifique se o PDF é um extrato original.");
+          // Aplicar ordenação decrescente por data (mais recente primeiro)
+          uniqueTransactions = sortTransactionsByDateDesc(uniqueTransactions);
 
-          // Criar Planilha com SheetJS conforme imagem modelo
-          const worksheet = XLSX.utils.json_to_sheet(rows);
-          const workbook = XLSX.utils.book_new();
-          XLSX.utils.book_append_sheet(workbook, worksheet, "Lançamentos");
+          setStatus(
+            `✨ ${uniqueTransactions.length} lançamentos extraídos e ordenados (mais recente primeiro). Gerando Excel...`,
+          );
 
-          // Ajustar largura das colunas para ficar legível
-          worksheet['!cols'] = [{ wch: 12 }, { wch: 30 }, { wch: 15 }, { wch: 10 }];
+          const rowCount = exportToExcel(uniqueTransactions, file.name);
 
-          XLSX.writeFile(workbook, `Extrato_Processado.xlsx`);
-          
-          status.innerHTML = `<span class="success">✅ Sucesso! ${rows.length} linhas geradas.</span>`;
+          statusDiv.innerHTML = `<span style="background:#0f5f3c20; padding:2px 10px; border-radius:30px;">✅ SUCESSO</span> ${rowCount} linhas exportadas.<br> 📌 Histórico limpo (apenas o tipo). Valor com D/C. Ordem: mais recente primeiro.`;
+          statusDiv.classList.add("success");
+          convertBtn.disabled = false;
         } catch (err) {
-          status.innerText = "❌ Erro: " + err.message;
-        } finally {
+          console.error(err);
+          setStatus(
+            `❌ ${err.message}. Verifique se o PDF é um extrato da CAIXA com lançamentos (PIX, TED, boletos).`,
+            true,
+          );
           convertBtn.disabled = false;
         }
+      }
+
+      // ---------- Eventos de upload e drag ----------
+      function handleFileSelect(file) {
+        if (!file || file.type !== "application/pdf") {
+          setStatus(
+            "Arquivo inválido. Selecione um PDF do extrato CAIXA.",
+            true,
+          );
+          return false;
+        }
+        currentPdfFile = file;
+        fileNamePreview.style.display = "inline-block";
+        fileNamePreview.innerText = `📎 ${file.name}`;
+        setStatus(
+          `PDF carregado: "${file.name}". Clique em "Gerar Excel" para processar.`,
+        );
+        convertBtn.disabled = false;
+        return true;
+      }
+
+      fileInput.addEventListener("change", (e) => {
+        if (e.target.files.length) handleFileSelect(e.target.files[0]);
       });
+
+      dropZone.addEventListener("click", () => fileInput.click());
+
+      dropZone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropZone.style.borderColor = "#0f5f3c";
+        dropZone.style.background = "#eef6f0";
+      });
+      dropZone.addEventListener("dragleave", () => {
+        dropZone.style.borderColor = "#b9d0e5";
+        dropZone.style.background = "#fafdff";
+      });
+      dropZone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropZone.style.borderColor = "#b9d0e5";
+        dropZone.style.background = "#fafdff";
+        const file = e.dataTransfer.files[0];
+        if (file && file.type === "application/pdf") {
+          handleFileSelect(file);
+          fileInput.files = e.dataTransfer.files;
+        } else {
+          setStatus("Arraste um arquivo PDF válido.", true);
+        }
+      });
+
+      convertBtn.addEventListener("click", async () => {
+        if (!currentPdfFile) {
+          setStatus("Selecione um arquivo PDF primeiro.", true);
+          return;
+        }
+        convertBtn.disabled = true;
+        await handlePdfConversion(currentPdfFile);
+        convertBtn.disabled = false;
+      });
+
+      setStatus("📌 Aguardando PDF do extrato CAIXA...");
     </script>
   </body>
 </html>
