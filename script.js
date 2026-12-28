@@ -64,6 +64,7 @@ file.addEventListener("change", (e) => {
       labelCabecalho.append(addCabecalhoBox);
       labelCabecalho.append(" Adicionar cabeçalho?");
 
+      fileColumns.innerHTML = "";
       fileColumns.append(labelCabecalho);
 
       cabecalho.forEach((nomeColuna, index) => {
