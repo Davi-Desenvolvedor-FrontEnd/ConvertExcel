@@ -1,8 +1,8 @@
 const file = document.getElementById("fileInput");
 const fileContainer = document.querySelector(".file-container");
 const fileText = document.querySelector(".file-text");
-const fileContent = document.getElementById("fileContent")
-const fileColumns = document.getElementById("fileColumns")
+const fileContent = document.getElementById("fileContent");
+const fileColumns = document.getElementById("fileColumns");
 
 let dadosJSON = null;
 let previewContainer = null;
@@ -20,9 +20,9 @@ file.addEventListener("change", (e) => {
   }
   if (arquivo) {
     fileContainer.classList.add("has-file");
-    const text = fileContent.querySelector("p")
+    const text = fileContent.querySelector("p");
     text.textContent = `${arquivo.name}`;
-    fileContent.style.display = "flex"
+    fileContent.style.display = "flex";
   } else {
     fileContainer.classList.remove("has-file");
     fileText.textContent = "Clique ou arraste seu arquivo";
@@ -70,7 +70,7 @@ file.addEventListener("change", (e) => {
       cabecalho.forEach((nomeColuna, index) => {
         const label = document.createElement("label");
         label.style.display = "flex";
-        label.style.alignItems = "center"
+        label.style.alignItems = "center";
         label.style.margin = "5px 0";
         label.style.cursor = "grab";
         label.style.gap = "12px";
@@ -91,54 +91,60 @@ file.addEventListener("change", (e) => {
       });
       let draggedElement = null;
 
-      fileColumns.querySelectorAll('label[draggable="true"]').forEach((label) => {
-        label.addEventListener("dragstart", (e) => {
-          draggedElement = e.target;
-          e.target.style.opacity = "0.4";
-          e.dataTransfer.effectAllowed = "move";
-        });
-
-        label.addEventListener("dragend", (e) => {
-          e.target.style.opacity = "1";
-          document.querySelectorAll('label[draggable="true"]').forEach((el) => {
-            el.style.border = "none";
+      fileColumns
+        .querySelectorAll('label[draggable="true"]')
+        .forEach((label) => {
+          label.addEventListener("dragstart", (e) => {
+            draggedElement = e.target;
+            e.target.style.opacity = "0.4";
+            e.dataTransfer.effectAllowed = "move";
           });
-        });
 
-        label.addEventListener("dragover", (e) => {
-          e.preventDefault();
-          e.dataTransfer.dropEffect = "move";
-
-          document.querySelectorAll('label[draggable="true"]').forEach((el) => {
-            el.style.border = "none";
+          label.addEventListener("dragend", (e) => {
+            e.target.style.opacity = "1";
+            document
+              .querySelectorAll('label[draggable="true"]')
+              .forEach((el) => {
+                el.style.border = "none";
+              });
           });
-          e.target.style.border = "2px dashed #007bff";
-        });
 
-        label.addEventListener("dragleave", (e) => {
-          e.target.style.border = "none";
-        });
+          label.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
 
-        label.addEventListener("drop", (e) => {
-          e.preventDefault();
-          e.target.style.border = "none";
+            document
+              .querySelectorAll('label[draggable="true"]')
+              .forEach((el) => {
+                el.style.border = "none";
+              });
+            e.target.style.border = "2px dashed #007bff";
+          });
 
-          if (draggedElement && draggedElement !== e.target) {
-            const parent = draggedElement.parentNode;
+          label.addEventListener("dragleave", (e) => {
+            e.target.style.border = "none";
+          });
 
-            if (
-              Array.from(parent.children).indexOf(draggedElement) <
-              Array.from(parent.children).indexOf(e.target)
-            ) {
-              parent.insertBefore(draggedElement, e.target.nextSibling);
-            } else {
-              parent.insertBefore(draggedElement, e.target);
+          label.addEventListener("drop", (e) => {
+            e.preventDefault();
+            e.target.style.border = "none";
+
+            if (draggedElement && draggedElement !== e.target) {
+              const parent = draggedElement.parentNode;
+
+              if (
+                Array.from(parent.children).indexOf(draggedElement) <
+                Array.from(parent.children).indexOf(e.target)
+              ) {
+                parent.insertBefore(draggedElement, e.target.nextSibling);
+              } else {
+                parent.insertBefore(draggedElement, e.target);
+              }
+
+              atualizarPreview();
             }
-
-            atualizarPreview();
-          }
+          });
         });
-      });
 
       function atualizarPreview() {
         const labels = fileColumns.querySelectorAll('label[draggable="true"]');
@@ -184,16 +190,12 @@ function gerarPreview(dados, colunas, addHeader) {
   }
 
   dados.forEach((item) => {
-     linhas.push("6000|X||||");
+    linhas.push("6000|X||||");
     const valores = colunas.map((coluna) => {
-      let valor = item[coluna] || "";
-      if (coluna === "Data") {
-        valor = formatarDataParaBrasil(valor)
-      }
-      
-      return valor;
+      const valor = item[coluna] ?? "";
+      return formatarDataParaBrasil(valor);
     });
-    linhas.push("6100|"+valores.join("|"));
+    linhas.push("6100|" + valores.join("|"));
   });
 
   const conteudo = linhas.join("\n");
@@ -242,8 +244,8 @@ async function baixar(conteudo) {
 
 function formatarDataParaBrasil(valor) {
   if (valor instanceof Date && !isNaN(valor.getTime())) {
-    const dia = String(valor.getDate()).padStart(2, '0');
-    const mes = String(valor.getMonth() + 1).padStart(2, '0');
+    const dia = String(valor.getDate()).padStart(2, "0");
+    const mes = String(valor.getMonth() + 1).padStart(2, "0");
     const ano = valor.getFullYear();
     return `${dia}/${mes}/${ano}`;
   }
