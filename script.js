@@ -1,15 +1,20 @@
+// Modelo de saída. Para criar outro layout, copie este objeto e ajuste os valores.
+const MODELO = {
+  linhaAntes: "6000|X||||", // linha fixa antes de cada registro
+  registro: "6100",
+  separador: "|",
+  colunaVaziaAntesDaUltima: true, // campo vazio entre o valor e o histórico
+  finalDaLinha: "||||",
+  quebraDeLinha: "\r\n",
+};
+
 const file = document.getElementById("fileInput");
 const fileContainer = document.querySelector(".file-container");
 const fileText = document.querySelector(".file-text");
 const fileContent = document.getElementById("fileContent");
 const fileColumns = document.getElementById("fileColumns");
 
-let dadosJSON = null;
 let previewContainer = null;
-
-const fileIcon = document.createElement("i");
-fileIcon.classList.add("fa-regular", "fa-file");
-file.appendChild(fileIcon);
 
 file.addEventListener("change", (e) => {
   const arquivo = e.target.files[0];
@@ -33,29 +38,23 @@ file.addEventListener("change", (e) => {
   reader.onload = (event) => {
     try {
       const dados = new Uint8Array(event.target.result);
-      const workbook = XLSX.read(dados, { type: "array", cellDates: true });
+      // cellNF guarda o formato da célula, usado para reconhecer datas e valores
+      const workbook = XLSX.read(dados, { type: "array", cellNF: true });
       const primeiraPlanilha = workbook.Sheets[workbook.SheetNames[0]];
-      dadosJSON = XLSX.utils.sheet_to_json(primeiraPlanilha); // Armazena globalmente
+      const { colunas, linhas } = lerPlanilha(primeiraPlanilha);
 
-      console.log("Dados da planilha:", dadosJSON);
-      console.table(dadosJSON);
-
-      if (dadosJSON.length > 0) {
-        console.log("Colunas:", Object.keys(dadosJSON[0]));
-        console.log("Total de linhas:", dadosJSON.length);
-      }
+      console.log("Colunas:", colunas.map((c) => c.nome));
+      console.log("Total de linhas:", linhas.length);
 
       if (previewContainer) {
         previewContainer.remove();
         previewContainer = null;
       }
 
-      const cabecalho = Object.keys(dadosJSON[0]);
-
       const addCabecalhoBox = document.createElement("input");
       addCabecalhoBox.type = "checkbox";
       addCabecalhoBox.value = "Adicionar cabecalho";
-      addCabecalhoBox.checked = true;
+      addCabecalhoBox.checked = false; // o modelo não tem cabeçalho
 
       const labelCabecalho = document.createElement("label");
       labelCabecalho.style.display = "block";
@@ -67,7 +66,8 @@ file.addEventListener("change", (e) => {
       fileColumns.innerHTML = "";
       fileColumns.append(labelCabecalho);
 
-      cabecalho.forEach((nomeColuna, index) => {
+      // Mesma ordem do Excel: esquerda -> direita vira cima -> baixo
+      colunas.forEach(({ nome }, indice) => {
         const label = document.createElement("label");
         label.style.display = "flex";
         label.style.alignItems = "center";
@@ -75,29 +75,31 @@ file.addEventListener("change", (e) => {
         label.style.cursor = "grab";
         label.style.gap = "12px";
         label.draggable = true;
-        label.dataset.index = index;
-        label.dataset.coluna = nomeColuna;
 
         const input = document.createElement("input");
         input.type = "checkbox";
-        input.value = nomeColuna;
+        input.value = indice;
         input.checked = true;
         input.classList.add("escolha");
 
         label.append(input);
-        label.append(` ${nomeColuna}`);
+        label.append(` ${nome}`);
 
         fileColumns.append(label);
       });
       let draggedElement = null;
 
-      fileColumns
-        .querySelectorAll('label[draggable="true"]')
-        .forEach((label) => {
-          label.addEventListener("dragstart", (e) => {
-            draggedElement = e.target;
-            e.target.style.opacity = "0.4";
-            e.dataTransfer.effectAllowed = "move";
+      fileColumns.querySelectorAll('label[draggable="true"]').forEach((label) => {
+        label.addEventListener("dragstart", (e) => {
+          draggedElement = e.currentTarget;
+          e.currentTarget.style.opacity = "0.4";
+          e.dataTransfer.effectAllowed = "move";
+        });
+
+        label.addEventListener("dragend", (e) => {
+          e.currentTarget.style.opacity = "1";
+          document.querySelectorAll('label[draggable="true"]').forEach((el) => {
+            el.style.border = "none";
           });
 
           label.addEventListener("dragend", (e) => {
@@ -108,59 +110,46 @@ file.addEventListener("change", (e) => {
                 el.style.border = "none";
               });
           });
+          e.currentTarget.style.border = "2px dashed #007bff";
+        });
 
-          label.addEventListener("dragover", (e) => {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = "move";
+        label.addEventListener("dragleave", (e) => {
+          e.currentTarget.style.border = "none";
+        });
 
-            document
-              .querySelectorAll('label[draggable="true"]')
-              .forEach((el) => {
-                el.style.border = "none";
-              });
-            e.target.style.border = "2px dashed #007bff";
-          });
+        label.addEventListener("drop", (e) => {
+          e.preventDefault();
+          e.currentTarget.style.border = "none";
 
-          label.addEventListener("dragleave", (e) => {
-            e.target.style.border = "none";
-          });
+          if (draggedElement && draggedElement !== e.currentTarget) {
+            const parent = draggedElement.parentNode;
 
-          label.addEventListener("drop", (e) => {
-            e.preventDefault();
-            e.target.style.border = "none";
-
-            if (draggedElement && draggedElement !== e.target) {
-              const parent = draggedElement.parentNode;
-
-              if (
-                Array.from(parent.children).indexOf(draggedElement) <
-                Array.from(parent.children).indexOf(e.target)
-              ) {
-                parent.insertBefore(draggedElement, e.target.nextSibling);
-              } else {
-                parent.insertBefore(draggedElement, e.target);
-              }
-
-              atualizarPreview();
+            if (
+              Array.from(parent.children).indexOf(draggedElement) <
+              Array.from(parent.children).indexOf(e.currentTarget)
+            ) {
+              parent.insertBefore(draggedElement, e.currentTarget.nextSibling);
+            } else {
+              parent.insertBefore(draggedElement, e.currentTarget);
             }
           });
         });
 
       function atualizarPreview() {
         const labels = fileColumns.querySelectorAll('label[draggable="true"]');
-        const colunas = [];
+        const escolhidas = [];
 
         labels.forEach((label) => {
           const checkbox = label.querySelector('input[type="checkbox"]');
           if (checkbox.checked) {
-            colunas.push(checkbox.value);
+            escolhidas.push(colunas[Number(checkbox.value)]);
           }
         });
 
         const addHeader = addCabecalhoBox.checked;
 
         if (previewContainer) previewContainer.remove();
-        previewContainer = gerarPreview(dadosJSON, colunas, addHeader);
+        previewContainer = gerarPreview(linhas, escolhidas, addHeader);
         document.body.appendChild(previewContainer);
       }
 
@@ -182,23 +171,104 @@ file.addEventListener("change", (e) => {
   reader.readAsArrayBuffer(arquivo);
 });
 
-function gerarPreview(dados, colunas, addHeader) {
-  let linhas = [];
+// Lê a planilha por posição, para manter a ordem e não perder colunas
+function lerPlanilha(planilha) {
+  if (!planilha["!ref"]) return { colunas: [], linhas: [] };
 
-  if (addHeader) {
-    linhas.push(colunas.join(" | "));
+  const area = XLSX.utils.decode_range(planilha["!ref"]);
+  let matriz = [];
+
+  for (let l = area.s.r; l <= area.e.r; l++) {
+    const linha = [];
+    for (let c = area.s.c; c <= area.e.c; c++) {
+      linha.push(planilha[XLSX.utils.encode_cell({ r: l, c })]);
+    }
+    if (linha.some(temConteudo)) matriz.push(linha);
   }
 
-  dados.forEach((item) => {
-    linhas.push("6000|X||||");
-    const valores = colunas.map((coluna) => {
-      const valor = item[coluna] ?? "";
-      return formatarDataParaBrasil(valor);
-    });
-    linhas.push("6100|" + valores.join("|"));
+  if (matriz.length === 0) return { colunas: [], linhas: [] };
+
+  // Se a primeira linha já tem data ou número, a planilha não tem cabeçalho
+  const temCabecalho = !matriz[0].some(
+    (celula) =>
+      celula &&
+      (celula.t === "n" || /^\d{2}\/\d{2}\/\d{4}$/.test(String(celula.v))),
+  );
+  const cabecalho = temCabecalho ? matriz[0] : [];
+  if (temCabecalho) matriz = matriz.slice(1);
+
+  const colunas = [];
+  for (let i = 0; i <= area.e.c - area.s.c; i++) {
+    const titulo = temConteudo(cabecalho[i]) ? String(cabecalho[i].v).trim() : "";
+    // colunas totalmente vazias não entram (o modelo já cria o campo vazio)
+    if (!matriz.some((linha) => temConteudo(linha[i]))) continue;
+
+    const ehValor =
+      /valor/i.test(titulo) ||
+      matriz.some((linha) => {
+        const celula = linha[i];
+        if (!celula || celula.t !== "n" || ehData(celula)) return false;
+        return !Number.isInteger(celula.v) || /[#0]\.00/.test(celula.z || "");
+      });
+
+    const letra = XLSX.utils.encode_col(area.s.c + i);
+    colunas.push({ indice: i, nome: titulo || `Coluna ${letra}`, ehValor });
+  }
+
+  return { colunas, linhas: matriz };
+}
+
+function temConteudo(celula) {
+  return Boolean(celula) && celula.v !== undefined && String(celula.v).trim() !== "";
+}
+
+function ehData(celula) {
+  return celula.t === "n" && Boolean(celula.z) && XLSX.SSF.is_date(celula.z);
+}
+
+function formatarCelula(celula, coluna) {
+  if (!temConteudo(celula)) return "";
+
+  if (ehData(celula)) {
+    // converte direto do número do Excel, sem problema de fuso horário
+    const { d, m, y } = XLSX.SSF.parse_date_code(celula.v);
+    return `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${y}`;
+  }
+
+  if (coluna.ehValor && celula.t === "n") {
+    return celula.v.toFixed(2).replace(".", ",");
+  }
+
+  // texto e códigos saem como aparecem no Excel (preserva "08" e "8")
+  const texto = String(celula.w ?? celula.v);
+  return texto.replace(/[\r\n]+/g, " ").replaceAll(MODELO.separador, " ");
+}
+
+function gerarConteudo(dados, colunas, addHeader) {
+  const saida = [];
+
+  if (addHeader) {
+    saida.push(colunas.map((c) => c.nome).join(MODELO.separador));
+  }
+
+  dados.forEach((linha) => {
+    const valores = colunas.map((coluna) => formatarCelula(linha[coluna.indice], coluna));
+
+    if (MODELO.colunaVaziaAntesDaUltima && valores.length > 1) {
+      valores.splice(valores.length - 1, 0, "");
+    }
+
+    saida.push(MODELO.linhaAntes);
+    saida.push(
+      [MODELO.registro, ...valores].join(MODELO.separador) + MODELO.finalDaLinha,
+    );
   });
 
-  const conteudo = linhas.join("\n");
+  return saida.join(MODELO.quebraDeLinha) + MODELO.quebraDeLinha;
+}
+
+function gerarPreview(dados, colunas, addHeader) {
+  const conteudo = gerarConteudo(dados, colunas, addHeader);
 
   const container = document.createElement("div");
   container.style.marginTop = "50px";
@@ -240,14 +310,4 @@ async function baixar(conteudo) {
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
-}
-
-function formatarDataParaBrasil(valor) {
-  if (valor instanceof Date && !isNaN(valor.getTime())) {
-    const dia = String(valor.getDate()).padStart(2, "0");
-    const mes = String(valor.getMonth() + 1).padStart(2, "0");
-    const ano = valor.getFullYear();
-    return `${dia}/${mes}/${ano}`;
-  }
-  return valor;
 }
