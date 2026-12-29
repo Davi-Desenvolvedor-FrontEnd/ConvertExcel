@@ -43,7 +43,10 @@ file.addEventListener("change", (e) => {
       const primeiraPlanilha = workbook.Sheets[workbook.SheetNames[0]];
       const { colunas, linhas } = lerPlanilha(primeiraPlanilha);
 
-      console.log("Colunas:", colunas.map((c) => c.nome));
+      console.log(
+        "Colunas:",
+        colunas.map((c) => c.nome),
+      );
       console.log("Total de linhas:", linhas.length);
 
       if (previewContainer) {
@@ -89,48 +92,56 @@ file.addEventListener("change", (e) => {
       });
       let draggedElement = null;
 
-      fileColumns.querySelectorAll('label[draggable="true"]').forEach((label) => {
-        label.addEventListener("dragstart", (e) => {
-          draggedElement = e.currentTarget;
-          e.currentTarget.style.opacity = "0.4";
-          e.dataTransfer.effectAllowed = "move";
-        });
-
-        label.addEventListener("dragend", (e) => {
-          e.currentTarget.style.opacity = "1";
-          document.querySelectorAll('label[draggable="true"]').forEach((el) => {
-            el.style.border = "none";
+      fileColumns
+        .querySelectorAll('label[draggable="true"]')
+        .forEach((label) => {
+          label.addEventListener("dragstart", (e) => {
+            draggedElement = e.currentTarget;
+            e.currentTarget.style.opacity = "0.4";
+            e.dataTransfer.effectAllowed = "move";
           });
 
           label.addEventListener("dragend", (e) => {
-            e.target.style.opacity = "1";
+            e.currentTarget.style.opacity = "1";
             document
               .querySelectorAll('label[draggable="true"]')
               .forEach((el) => {
                 el.style.border = "none";
               });
+
+            label.addEventListener("dragend", (e) => {
+              e.target.style.opacity = "1";
+              document
+                .querySelectorAll('label[draggable="true"]')
+                .forEach((el) => {
+                  el.style.border = "none";
+                });
+            });
+            e.currentTarget.style.border = "2px dashed #007bff";
           });
-          e.currentTarget.style.border = "2px dashed #007bff";
-        });
 
-        label.addEventListener("dragleave", (e) => {
-          e.currentTarget.style.border = "none";
-        });
+          label.addEventListener("dragleave", (e) => {
+            e.currentTarget.style.border = "none";
+          });
 
-        label.addEventListener("drop", (e) => {
-          e.preventDefault();
-          e.currentTarget.style.border = "none";
+          label.addEventListener("drop", (e) => {
+            e.preventDefault();
+            e.currentTarget.style.border = "none";
 
-          if (draggedElement && draggedElement !== e.currentTarget) {
-            const parent = draggedElement.parentNode;
+            if (draggedElement && draggedElement !== e.currentTarget) {
+              const parent = draggedElement.parentNode;
 
-            if (
-              Array.from(parent.children).indexOf(draggedElement) <
-              Array.from(parent.children).indexOf(e.currentTarget)
-            ) {
-              parent.insertBefore(draggedElement, e.currentTarget.nextSibling);
-            } else {
-              parent.insertBefore(draggedElement, e.currentTarget);
+              if (
+                Array.from(parent.children).indexOf(draggedElement) <
+                Array.from(parent.children).indexOf(e.currentTarget)
+              ) {
+                parent.insertBefore(
+                  draggedElement,
+                  e.currentTarget.nextSibling,
+                );
+              } else {
+                parent.insertBefore(draggedElement, e.currentTarget);
+              }
             }
           });
         });
@@ -199,7 +210,9 @@ function lerPlanilha(planilha) {
 
   const colunas = [];
   for (let i = 0; i <= area.e.c - area.s.c; i++) {
-    const titulo = temConteudo(cabecalho[i]) ? String(cabecalho[i].v).trim() : "";
+    const titulo = temConteudo(cabecalho[i])
+      ? String(cabecalho[i].v).trim()
+      : "";
     // colunas totalmente vazias não entram (o modelo já cria o campo vazio)
     if (!matriz.some((linha) => temConteudo(linha[i]))) continue;
 
@@ -219,7 +232,9 @@ function lerPlanilha(planilha) {
 }
 
 function temConteudo(celula) {
-  return Boolean(celula) && celula.v !== undefined && String(celula.v).trim() !== "";
+  return (
+    Boolean(celula) && celula.v !== undefined && String(celula.v).trim() !== ""
+  );
 }
 
 function ehData(celula) {
@@ -252,7 +267,9 @@ function gerarConteudo(dados, colunas, addHeader) {
   }
 
   dados.forEach((linha) => {
-    const valores = colunas.map((coluna) => formatarCelula(linha[coluna.indice], coluna));
+    const valores = colunas.map((coluna) =>
+      formatarCelula(linha[coluna.indice], coluna),
+    );
 
     if (MODELO.colunaVaziaAntesDaUltima && valores.length > 1) {
       valores.splice(valores.length - 1, 0, "");
@@ -260,7 +277,8 @@ function gerarConteudo(dados, colunas, addHeader) {
 
     saida.push(MODELO.linhaAntes);
     saida.push(
-      [MODELO.registro, ...valores].join(MODELO.separador) + MODELO.finalDaLinha,
+      [MODELO.registro, ...valores].join(MODELO.separador) +
+        MODELO.finalDaLinha,
     );
   });
 
